@@ -1347,17 +1347,36 @@
         }
       });
 
+      let swRegistration = null;
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").then((reg) => {
+          swRegistration = reg;
+        }).catch(() => {});
+      }
+
       function triggerRestCompleteAlert() {
+        const pattern = [300, 150, 300, 150, 500];
         if (navigator.vibrate) {
-          navigator.vibrate([300, 150, 300, 150, 500]);
+          navigator.vibrate(pattern);
         }
         if ("Notification" in window && Notification.permission === "granted") {
-          try {
-            new Notification("休息時間到！", {
-              body: "組間休息結束，準備進行下一組訓練",
-              tag: "gym-rest-timer"
-            });
-          } catch {}
+          const opts = {
+            body: "組間休息結束，準備進行下一組訓練",
+            tag: "gym-rest-timer",
+            renotify: true,
+            vibrate: pattern
+          };
+          if (swRegistration && swRegistration.showNotification) {
+            swRegistration.showNotification("休息時間到！", opts).catch(() => {});
+          } else if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.ready
+              .then((reg) => reg.showNotification("休息時間到！", opts))
+              .catch(() => {});
+          } else {
+            try {
+              new Notification("休息時間到！", opts);
+            } catch {}
+          }
         }
         showStatus("休息時間到，開始下一組訓練！", "success");
       }
@@ -1410,6 +1429,9 @@
           timerInterval = null;
         } else {
           const baseSec = state.remainingSec > 0 ? state.remainingSec : timerDurationSec;
+          if (navigator.vibrate) {
+            navigator.vibrate(15);
+          }
           localStorage.setItem(STORAGE_TIMER_STATE_KEY, JSON.stringify({
             running: true,
             endTime: Date.now() + baseSec * 1000,
