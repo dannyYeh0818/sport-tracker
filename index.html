@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>健身房訓練紀錄</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #4f46e5;
+      --primary-soft: #eef2ff;
+      --primary-hover: #4338ca;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px 12px 56px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 0 4px;
+    }
+
+    .header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-icon {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .btn-icon:hover {
+      color: var(--text);
+      border-color: #cbd5e1;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      border: 1px solid var(--border);
+    }
+
+    .settings-panel {
+      display: none;
+      background: #fafafa;
+    }
+
+    .settings-panel.open {
+      display: block;
+    }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .required {
+      color: var(--danger);
+      margin-left: 3px;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="url"],
+    input[type="password"] {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+    }
+
+    .date-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .date-row input[type="date"] {
+      flex: 1;
+    }
+
+    .quick-date-btn {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    .quick-date-btn.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .status-banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+    }
+
+    .status-banner.success {
+      display: block;
+      background: var(--success-soft);
+      color: var(--success);
+      border: 1px solid #a7f3d0;
+    }
+
+    .status-banner.error {
+      display: block;
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    /* 單組動作卡片 */
+    .exercise-card {
+      position: relative;
+      border-left: 4px solid var(--primary);
+    }
+
+    .exercise-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .exercise-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .btn-remove {
+      background: transparent;
+      border: 1px solid #fecaca;
+      color: var(--danger);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .btn-remove:hover {
+      background: var(--danger-soft);
+    }
+
+    .machine-select-btn {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      font-size: 0.98rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .machine-select-btn.placeholder {
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .machine-select-btn:hover {
+      border-color: var(--primary);
+    }
+
+    .last-record-hint {
+      font-size: 0.76rem;
+      color: var(--primary);
+      margin: -6px 0 10px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .metric-box label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+
+    .metric-input {
+      font-size: 1.15rem !important;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .quick-adjust-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .mini-btn {
+      flex: 1;
+      min-width: 34px;
+      padding: 5px 4px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #f9fafb;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .mini-btn:hover {
+      border-color: #a5b4fc;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .sets-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .set-btn {
+      padding: 9px 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .set-btn.selected {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .add-exercise-btn {
+      width: 100%;
+      padding: 12px;
+      border: 2px dashed #cbd5e1;
+      border-radius: var(--radius);
+      background: transparent;
+      color: var(--primary);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 14px;
+      transition: all 0.15s;
+    }
+
+    .add-exercise-btn:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .add-exercise-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .submit-btn {
+      width: 100%;
+      padding: 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--primary);
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .submit-btn:hover {
+      background: var(--primary-hover);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .settings-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      padding: 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .btn-save {
+      flex: 1;
+      padding: 9px;
+      border-radius: 8px;
+      border: none;
+      background: var(--text);
+      color: #fff;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    /* 裝置選擇彈窗 */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      z-index: 100;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      background: #fff;
+      width: 100%;
+      max-width: 540px;
+      max-height: 82vh;
+      border-radius: 16px 16px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    @media (min-width: 600px) {
+      .modal-overlay {
+        align-items: center;
+      }
+      .modal-sheet {
+        border-radius: 16px;
+        max-height: 78vh;
+      }
+    }
+
+    .modal-header {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 1.3rem;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 2px 8px;
+    }
+
+    .modal-search {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 8px 16px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .filter-tab {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.82rem;
+      white-space: nowrap;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .filter-tab.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .modal-body {
+      padding: 12px 16px 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--text);
+      font-size: 0.88rem;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.12s;
+    }
+
+    .chip:hover {
+      border-color: #a5b4fc;
+      background: var(--primary-soft);
+    }
+
+    .chip.selected {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .group-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 12px 0 6px;
+    }
+
+    .group-title:first-child {
+      margin-top: 0;
+    }
+
+    .history-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .history-item {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+
+    .history-item:last-child {
+      border-bottom: none;
+    }
+
+    .history-date {
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .history-meta {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>健身房訓練紀錄</h1>
+      <div class="header-actions">
+        <button type="button" class="btn-icon" id="loadLastWorkoutBtn" style="display: none;">帶入上次課表</button>
+        <button type="button" class="btn-icon" id="toggleSettingsBtn">連線設定</button>
+      </div>
+    </div>
+
+    <!-- 連線設定區塊 -->
+    <div class="card settings-panel" id="settingsPanel">
+      <div class="field-label">
+        <span>Google Apps Script 網址</span>
+        <span class="hint">僅儲存於此裝置瀏覽器</span>
+      </div>
+      <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom: 10px;" />
+
+      <div class="field-label">
+        <span>存取金鑰 (Token)</span>
+        <span class="hint">需與 Code.gs 設定一致</span>
+      </div>
+      <input type="password" id="apiTokenInput" placeholder="自訂安全密碼" />
+
+      <div class="settings-actions">
+        <button type="button" class="btn-secondary" id="closeSettingsBtn">取消</button>
+        <button type="button" class="btn-save" id="saveSettingsBtn">儲存設定</button>
+      </div>
+    </div>
+
+    <div id="statusBanner" class="status-banner"></div>
+
+    <form id="workoutForm" novalidate>
+      <!-- 1. 使用時間（日期） -->
+      <div class="card">
+        <div class="field-label">
+          <span>使用時間 <span class="required">*</span></span>
+          <span class="hint">自動暫存草稿，不怕頁面重整</span>
+        </div>
+        <div class="date-row">
+          <input type="date" id="workoutDate" required />
+          <button type="button" class="quick-date-btn active" id="btnToday">今天</button>
+          <button type="button" class="quick-date-btn" id="btnYesterday">昨天</button>
+        </div>
+      </div>
+
+      <!-- 2. 動態動作清單（1 ~ 7 組） -->
+      <div id="exercisesContainer"></div>
+
+      <button type="button" class="add-exercise-btn" id="addExerciseBtn">+ 新增下一組動作（最多 7 組）</button>
+
+      <button type="submit" class="submit-btn" id="submitBtn">送出本次訓練紀錄</button>
+    </form>
+
+    <!-- 本次已送出紀錄 -->
+    <div class="card" id="historyCard" style="margin-top: 14px; display: none;">
+      <div class="field-label" style="margin-bottom: 6px;">
+        <span>已送出紀錄</span>
+        <span class="hint" id="historyCount"></span>
+      </div>
+      <ul class="history-list" id="historyList"></ul>
+    </div>
+  </div>
+
+  <!-- 裝置選擇彈窗 -->
+  <div class="modal-overlay" id="machineModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="modalTitle">選擇使用裝置</h2>
+        <button type="button" class="modal-close" id="closeModalBtn">&times;</button>
+      </div>
+      <div class="modal-search">
+        <input type="text" id="machineSearchInput" placeholder="搜尋動作名稱（例如：深蹲、下拉、胸推）" />
+      </div>
+      <div class="filter-tabs" id="filterTabs">
+        <button type="button" class="filter-tab active" data-cat="全部">全部</button>
+        <button type="button" class="filter-tab" data-cat="常用">常用</button>
+        <button type="button" class="filter-tab" data-cat="胸">胸</button>
+        <button type="button" class="filter-tab" data-cat="背">背</button>
+        <button type="button" class="filter-tab" data-cat="腿臀">腿臀</button>
+        <button type="button" class="filter-tab" data-cat="肩">肩</button>
+        <button type="button" class="filter-tab" data-cat="手臂">手臂</button>
+        <button type="button" class="filter-tab" data-cat="核心與其他">核心與其他</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_URL_KEY = "sport_gas_url";
+      const STORAGE_TOKEN_KEY = "sport_api_token";
+      const STORAGE_DRAFT_KEY = "sport_draft_workout";
+      const STORAGE_LAST_BY_MACHINE_KEY = "sport_last_by_machine";
+      const STORAGE_LAST_WORKOUT_KEY = "sport_last_workout";
+      const STORAGE_RECENT_MACHINES_KEY = "sport_recent_machines";
+      const MAX_SLOTS = 7;
+
+      const MACHINE_GROUPS = [
+        {
+          category: "胸",
+          items: [
+            "擴胸訓練機",
+            "胸部推舉訓練機",
+            "上斜胸推訓練機",
+            "臥推",
+            "奧林匹克平躺台推舉台板",
+            "蝴蝶式胸/背雙功能訓練機"
+          ]
+        },
+        {
+          category: "背",
+          items: [
+            "高處滑輪下拉",
+            "坐姿划船訓練機",
+            "槓鈴划船",
+            "背部下拉/划船雙功能機",
+            "上斜T型划船訓練機",
+            "划船",
+            "羅馬椅三陽挺身"
+          ]
+        },
+        {
+          category: "腿臀",
+          items: [
+            "坐式大腿推蹬訓練機",
+            "腿部推蹬訓練機",
+            "哈克深蹲訓練機",
+            "鐘擺深蹲訓練機",
+            "史密斯背槓深蹲",
+            "仰臥臀推訓練機",
+            "臥式腿部彎舉訓練機",
+            "坐姿腿部彎曲訓練機",
+            "腿部伸張訓練機",
+            "六角硬舉",
+            "槓鈴 RDL"
+          ]
+        },
+        {
+          category: "肩",
+          items: [
+            "肩部推舉訓練機",
+            "側肩上舉訓練機",
+            "維京槓訓練機",
+            "坐姿啞鈴肩推",
+            "站姿啞鈴飛鳥"
+          ]
+        },
+        {
+          category: "手臂",
+          items: [
+            "二頭肌訓練機",
+            "二頭肌訓練機(自由運動)",
+            "三頭肌訓練機"
+          ]
+        },
+        {
+          category: "核心與其他",
+          items: [
+            "腹部訓練機",
+            "俄羅斯轉體",
+            "間歇運動"
+          ]
+        }
+      ];
+
+      const SLOT_LABELS = ["第一組", "第二組", "第三組", "第四組", "第五組", "第六組", "第七組"];
+
+      const settingsPanel = document.getElementById("settingsPanel");
+      const toggleSettingsBtn = document.getElementById("toggleSettingsBtn");
+      const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+      const saveSettingsBtn = document.getElementById("saveSettingsBtn");
+      const gasUrlInput = document.getElementById("gasUrlInput");
+      const apiTokenInput = document.getElementById("apiTokenInput");
+      const loadLastWorkoutBtn = document.getElementById("loadLastWorkoutBtn");
+
+      const workoutForm = document.getElementById("workoutForm");
+      const workoutDateInput = document.getElementById("workoutDate");
+      const btnToday = document.getElementById("btnToday");
+      const btnYesterday = document.getElementById("btnYesterday");
+      const exercisesContainer = document.getElementById("exercisesContainer");
+      const addExerciseBtn = document.getElementById("addExerciseBtn");
+      const submitBtn = document.getElementById("submitBtn");
+      const statusBanner = document.getElementById("statusBanner");
+
+      const historyCard = document.getElementById("historyCard");
+      const historyList = document.getElementById("historyList");
+      const historyCount = document.getElementById("historyCount");
+
+      const machineModal = document.getElementById("machineModal");
+      const modalTitle = document.getElementById("modalTitle");
+      const closeModalBtn = document.getElementById("closeModalBtn");
+      const machineSearchInput = document.getElementById("machineSearchInput");
+      const filterTabs = document.getElementById("filterTabs");
+      const modalBody = document.getElementById("modalBody");
+
+      let exercises = [];
+      let activeSlotIndex = null;
+      let activeCategoryFilter = "全部";
+      const sessionHistory = [];
+
+      function createEmptyExercise() {
+        return { machine: "", weight: "", reps: "", sets: 5, fromLast: false };
+      }
+
+      function formatLocalDate(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, "0");
+        const d = String(date.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      function getTodayStr() {
+        return formatLocalDate(new Date());
+      }
+
+      function getYesterdayStr() {
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        return formatLocalDate(d);
+      }
+
+      function updateDateButtons() {
+        btnToday.classList.toggle("active", workoutDateInput.value === getTodayStr());
+        btnYesterday.classList.toggle("active", workoutDateInput.value === getYesterdayStr());
+      }
+
+      function showStatus(message, type) {
+        statusBanner.textContent = message;
+        statusBanner.className = "status-banner " + type;
+        if (type === "success") {
+          setTimeout(() => {
+            if (statusBanner.textContent === message) {
+              statusBanner.className = "status-banner";
+            }
+          }, 4000);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function getJsonStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch {
+          return fallback;
+        }
+      }
+
+      function saveDraft() {
+        localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify({
+          date: workoutDateInput.value,
+          exercises: exercises
+        }));
+      }
+
+      function loadDraftOrDefault() {
+        const draft = getJsonStorage(STORAGE_DRAFT_KEY, null);
+        if (draft && Array.isArray(draft.exercises) && draft.exercises.length > 0) {
+          exercises = draft.exercises.slice(0, MAX_SLOTS);
+          if (draft.date) workoutDateInput.value = draft.date;
+        } else {
+          exercises = [createEmptyExercise()];
+        }
+      }
+
+      function refreshLastWorkoutButton() {
+        const last = getJsonStorage(STORAGE_LAST_WORKOUT_KEY, null);
+        loadLastWorkoutBtn.style.display = Array.isArray(last) && last.length > 0 ? "inline-block" : "none";
+      }
+
+      // 繪製動作卡片
+      function renderExercises() {
+        exercisesContainer.innerHTML = "";
+
+        exercises.forEach((ex, idx) => {
+          const card = document.createElement("div");
+          card.className = "card exercise-card";
+
+          const removeBtnHtml = exercises.length > 1
+            ? `<button type="button" class="btn-remove" data-action="remove" data-idx="${idx}">移除</button>`
+            : "";
+
+          const machineLabel = ex.machine ? escapeHtml(ex.machine) : "點擊選擇訓練裝置...";
+          const machineBtnClass = ex.machine ? "machine-select-btn" : "machine-select-btn placeholder";
+
+          const lastRecordHtml = ex.fromLast && ex.machine
+            ? `<div class="last-record-hint">已自動帶入上次紀錄，可直接微調數值</div>`
+            : "";
+
+          const setsButtons = [1, 2, 3, 4, 5].map((n) => `
+            <button type="button" class="set-btn ${Number(ex.sets) === n ? "selected" : ""}" data-action="set-sets" data-idx="${idx}" data-val="${n}">${n}</button>
+          `).join("");
+
+          card.innerHTML = `
+            <div class="exercise-header">
+              <span class="exercise-title">${SLOT_LABELS[idx]}使用裝置 <span class="required">*</span></span>
+              ${removeBtnHtml}
+            </div>
+
+            <button type="button" class="${machineBtnClass}" data-action="pick-machine" data-idx="${idx}">
+              <span>${machineLabel}</span>
+              <span style="color: var(--muted); font-size: 0.82rem;">選擇 &#9662;</span>
+            </button>
+            ${lastRecordHtml}
+
+            <div class="metrics-grid">
+              <div class="metric-box">
+                <label>重量 (kg) <span class="required">*</span></label>
+                <input type="number" class="metric-input" inputmode="decimal" step="any" min="0" placeholder="0" value="${escapeHtml(ex.weight)}" data-action="input-weight" data-idx="${idx}" />
+                <div class="quick-adjust-row">
+                  <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="-5">-5</button>
+                  <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="-2.5">-2.5</button>
+                  <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="2.5">+2.5</button>
+                  <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="5">+5</button>
+                </div>
+              </div>
+
+              <div class="metric-box">
+                <label>次數（每組）<span class="required">*</span></label>
+                <input type="number" class="metric-input" inputmode="numeric" step="1" min="1" placeholder="12" value="${escapeHtml(ex.reps)}" data-action="input-reps" data-idx="${idx}" />
+                <div class="quick-adjust-row">
+                  <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="8">8</button>
+                  <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="10">10</button>
+                  <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="12">12</button>
+                  <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="15">15</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field-label" style="margin-bottom: 6px; font-size: 0.82rem;">
+              <span>組數（總共做幾組）<span class="required">*</span></span>
+            </div>
+            <div class="sets-row">
+              ${setsButtons}
+            </div>
+          `;
+
+          exercisesContainer.appendChild(card);
+        });
+
+        addExerciseBtn.disabled = exercises.length >= MAX_SLOTS;
+        addExerciseBtn.textContent = exercises.length >= MAX_SLOTS
+          ? `已達上限（最多 ${MAX_SLOTS} 組動作）`
+          : `+ 新增下一組動作（目前 ${exercises.length} / ${MAX_SLOTS}）`;
+
+        saveDraft();
+      }
+
+      // 動作卡片事件委派
+      exercisesContainer.addEventListener("click", (e) => {
+        const target = e.target.closest("[data-action]");
+        if (!target) return;
+
+        const action = target.dataset.action;
+        const idx = Number(target.dataset.idx);
+
+        if (action === "remove") {
+          exercises.splice(idx, 1);
+          renderExercises();
+        } else if (action === "pick-machine") {
+          openMachineModal(idx);
+        } else if (action === "adj-weight") {
+          const delta = Number(target.dataset.delta);
+          const current = Number(exercises[idx].weight) || 0;
+          const next = Math.max(0, Math.round((current + delta) * 100) / 100);
+          exercises[idx].weight = next;
+          renderExercises();
+        } else if (action === "set-reps") {
+          exercises[idx].reps = Number(target.dataset.val);
+          renderExercises();
+        } else if (action === "set-sets") {
+          exercises[idx].sets = Number(target.dataset.val);
+          renderExercises();
+        }
+      });
+
+      exercisesContainer.addEventListener("input", (e) => {
+        const target = e.target;
+        const action = target.dataset.action;
+        if (!action) return;
+        const idx = Number(target.dataset.idx);
+
+        if (action === "input-weight") {
+          exercises[idx].weight = target.value;
+          saveDraft();
+        } else if (action === "input-reps") {
+          exercises[idx].reps = target.value;
+          saveDraft();
+        }
+      });
+
+      addExerciseBtn.addEventListener("click", () => {
+        if (exercises.length >= MAX_SLOTS) return;
+        exercises.push(createEmptyExercise());
+        renderExercises();
+      });
+
+      // 帶入上次課表
+      loadLastWorkoutBtn.addEventListener("click", () => {
+        const last = getJsonStorage(STORAGE_LAST_WORKOUT_KEY, null);
+        if (!Array.isArray(last) || last.length === 0) return;
+        exercises = last.slice(0, MAX_SLOTS).map((ex) => ({
+          machine: ex.machine || "",
+          weight: ex.weight !== undefined ? ex.weight : "",
+          reps: ex.reps !== undefined ? ex.reps : "",
+          sets: ex.sets || 5,
+          fromLast: true
+        }));
+        renderExercises();
+        showStatus("已帶入上次課表，可直接調整重量或次數", "success");
+      });
+
+      // 裝置選擇彈窗
+      function openMachineModal(idx) {
+        activeSlotIndex = idx;
+        modalTitle.textContent = `選擇${SLOT_LABELS[idx]}使用裝置`;
+        machineSearchInput.value = "";
+        renderMachineModalBody();
+        machineModal.classList.add("open");
+      }
+
+      function closeMachineModal() {
+        machineModal.classList.remove("open");
+        activeSlotIndex = null;
+      }
+
+      function renderMachineModalBody() {
+        const query = machineSearchInput.value.trim().toLowerCase();
+        const currentSelected = activeSlotIndex !== null ? exercises[activeSlotIndex].machine : "";
+        const recentMachines = getJsonStorage(STORAGE_RECENT_MACHINES_KEY, []);
+
+        modalBody.innerHTML = "";
+
+        if (activeCategoryFilter === "常用" && !query) {
+          if (recentMachines.length === 0) {
+            modalBody.innerHTML = `<div class="hint" style="padding: 12px 0;">尚無常用紀錄，選擇過動作後會自動出現在這裡</div>`;
+            return;
+          }
+          const title = document.createElement("div");
+          title.className = "group-title";
+          title.textContent = "最近使用";
+          modalBody.appendChild(title);
+
+          const chips = document.createElement("div");
+          chips.className = "chips";
+          recentMachines.forEach((name) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `chip ${currentSelected === name ? "selected" : ""}`;
+            btn.textContent = name;
+            btn.dataset.machine = name;
+            chips.appendChild(btn);
+          });
+          modalBody.appendChild(chips);
+          return;
+        }
+
+        let hasAnyMatch = false;
+
+        // 若在「全部」且無搜尋關鍵字時，若有常用動作則顯示在最上方
+        if (activeCategoryFilter === "全部" && !query && recentMachines.length > 0) {
+          const title = document.createElement("div");
+          title.className = "group-title";
+          title.textContent = "最近使用";
+          modalBody.appendChild(title);
+
+          const chips = document.createElement("div");
+          chips.className = "chips";
+          recentMachines.slice(0, 8).forEach((name) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `chip ${currentSelected === name ? "selected" : ""}`;
+            btn.textContent = name;
+            btn.dataset.machine = name;
+            chips.appendChild(btn);
+          });
+          modalBody.appendChild(chips);
+        }
+
+        MACHINE_GROUPS.forEach((group) => {
+          if (!query && activeCategoryFilter !== "全部" && group.category !== activeCategoryFilter) {
+            return;
+          }
+
+          const matched = group.items.filter((name) =>
+            !query || name.toLowerCase().includes(query)
+          );
+
+          if (matched.length === 0) return;
+          hasAnyMatch = true;
+
+          const title = document.createElement("div");
+          title.className = "group-title";
+          title.textContent = group.category;
+          modalBody.appendChild(title);
+
+          const chips = document.createElement("div");
+          chips.className = "chips";
+          matched.forEach((name) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `chip ${currentSelected === name ? "selected" : ""}`;
+            btn.textContent = name;
+            btn.dataset.machine = name;
+            chips.appendChild(btn);
+          });
+          modalBody.appendChild(chips);
+        });
+
+        if (!hasAnyMatch) {
+          modalBody.innerHTML = `<div class="hint" style="padding: 12px 0;">找不到符合「${escapeHtml(query)}」的裝置</div>`;
+        }
+      }
+
+      filterTabs.addEventListener("click", (e) => {
+        const tab = e.target.closest(".filter-tab");
+        if (!tab) return;
+        activeCategoryFilter = tab.dataset.cat;
+        filterTabs.querySelectorAll(".filter-tab").forEach((t) => {
+          t.classList.toggle("active", t === tab);
+        });
+        renderMachineModalBody();
+      });
+
+      machineSearchInput.addEventListener("input", renderMachineModalBody);
+
+      modalBody.addEventListener("click", (e) => {
+        const chip = e.target.closest(".chip[data-machine]");
+        if (!chip || activeSlotIndex === null) return;
+
+        const chosen = chip.dataset.machine;
+        const lastByMachine = getJsonStorage(STORAGE_LAST_BY_MACHINE_KEY, {});
+        const prev = lastByMachine[chosen];
+
+        exercises[activeSlotIndex].machine = chosen;
+        if (prev) {
+          exercises[activeSlotIndex].weight = prev.weight;
+          exercises[activeSlotIndex].reps = prev.reps;
+          exercises[activeSlotIndex].sets = prev.sets || 5;
+          exercises[activeSlotIndex].fromLast = true;
+        } else {
+          exercises[activeSlotIndex].fromLast = false;
+        }
+
+        closeMachineModal();
+        renderExercises();
+      });
+
+      closeModalBtn.addEventListener("click", closeMachineModal);
+      machineModal.addEventListener("click", (e) => {
+        if (e.target === machineModal) closeMachineModal();
+      });
+
+      // 設定面板
+      function loadSettings() {
+        gasUrlInput.value = localStorage.getItem(STORAGE_URL_KEY) || "";
+        apiTokenInput.value = localStorage.getItem(STORAGE_TOKEN_KEY) || "";
+        if (!gasUrlInput.value) {
+          settingsPanel.classList.add("open");
+        }
+      }
+
+      toggleSettingsBtn.addEventListener("click", () => {
+        settingsPanel.classList.toggle("open");
+      });
+
+      closeSettingsBtn.addEventListener("click", () => {
+        settingsPanel.classList.remove("open");
+      });
+
+      saveSettingsBtn.addEventListener("click", () => {
+        localStorage.setItem(STORAGE_URL_KEY, gasUrlInput.value.trim());
+        localStorage.setItem(STORAGE_TOKEN_KEY, apiTokenInput.value.trim());
+        settingsPanel.classList.remove("open");
+        showStatus("連線設定已儲存於此裝置", "success");
+      });
+
+      // 日期切換
+      btnToday.addEventListener("click", () => {
+        workoutDateInput.value = getTodayStr();
+        updateDateButtons();
+        saveDraft();
+      });
+
+      btnYesterday.addEventListener("click", () => {
+        workoutDateInput.value = getYesterdayStr();
+        updateDateButtons();
+        saveDraft();
+      });
+
+      workoutDateInput.addEventListener("change", () => {
+        updateDateButtons();
+        saveDraft();
+      });
+
+      function renderHistory() {
+        if (sessionHistory.length === 0) {
+          historyCard.style.display = "none";
+          return;
+        }
+        historyCard.style.display = "block";
+        historyCount.textContent = `共 ${sessionHistory.length} 次`;
+        historyList.innerHTML = "";
+
+        sessionHistory.forEach((entry) => {
+          const li = document.createElement("li");
+          li.className = "history-item";
+          const summary = entry.exercises
+            .map((ex) => `${ex.machine} (${ex.weight}kg × ${ex.reps} × ${ex.sets}組)`)
+            .join("、");
+          li.innerHTML = `
+            <div class="history-date">${escapeHtml(entry.date)}（共 ${entry.exercises.length} 個動作）</div>
+            <div class="history-meta">${escapeHtml(summary)}</div>
+          `;
+          historyList.appendChild(li);
+        });
+      }
+
+      // 表單送出
+      workoutForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const gasUrl = (localStorage.getItem(STORAGE_URL_KEY) || "").trim();
+        const token = (localStorage.getItem(STORAGE_TOKEN_KEY) || "").trim();
+
+        if (!gasUrl) {
+          settingsPanel.classList.add("open");
+          showStatus("請先設定 Google Apps Script 網址", "error");
+          return;
+        }
+
+        const dateVal = workoutDateInput.value;
+        if (!dateVal) {
+          showStatus("請選擇使用時間", "error");
+          return;
+        }
+
+        for (let i = 0; i < exercises.length; i++) {
+          const ex = exercises[i];
+          if (!ex.machine) {
+            showStatus(`請選擇${SLOT_LABELS[i]}使用裝置`, "error");
+            return;
+          }
+          if (ex.weight === "" || Number(ex.weight) < 0 || Number.isNaN(Number(ex.weight))) {
+            showStatus(`請填寫${SLOT_LABELS[i]}（${ex.machine}）的重量`, "error");
+            return;
+          }
+          if (!ex.reps || Number(ex.reps) <= 0) {
+            showStatus(`請填寫${SLOT_LABELS[i]}（${ex.machine}）的次數`, "error");
+            return;
+          }
+          if (!ex.sets || Number(ex.sets) < 1 || Number(ex.sets) > 5) {
+            showStatus(`請選擇${SLOT_LABELS[i]}（${ex.machine}）的組數`, "error");
+            return;
+          }
+        }
+
+        const cleanExercises = exercises.map((ex) => ({
+          machine: ex.machine,
+          weight: Number(ex.weight),
+          reps: Number(ex.reps),
+          sets: Number(ex.sets)
+        }));
+
+        const payload = {
+          token: token,
+          date: dateVal.replace(/-/g, "/"),
+          exercises: cleanExercises
+        };
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "上傳寫入中...";
+
+        try {
+          // 使用 text/plain 以避免 CORS preflight 失敗
+          const res = await fetch(gasUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+
+          const result = await res.json();
+          if (result.status !== "ok") {
+            throw new Error(result.message || "寫入失敗");
+          }
+
+          // 更新每個動作的最後紀錄與常用清單
+          const lastByMachine = getJsonStorage(STORAGE_LAST_BY_MACHINE_KEY, {});
+          let recentMachines = getJsonStorage(STORAGE_RECENT_MACHINES_KEY, []);
+
+          cleanExercises.forEach((ex) => {
+            lastByMachine[ex.machine] = {
+              weight: ex.weight,
+              reps: ex.reps,
+              sets: ex.sets
+            };
+            recentMachines = [ex.machine, ...recentMachines.filter((m) => m !== ex.machine)];
+          });
+
+          localStorage.setItem(STORAGE_LAST_BY_MACHINE_KEY, JSON.stringify(lastByMachine));
+          localStorage.setItem(STORAGE_RECENT_MACHINES_KEY, JSON.stringify(recentMachines.slice(0, 12)));
+          localStorage.setItem(STORAGE_LAST_WORKOUT_KEY, JSON.stringify(cleanExercises));
+          localStorage.removeItem(STORAGE_DRAFT_KEY);
+
+          sessionHistory.unshift({
+            date: payload.date,
+            exercises: cleanExercises
+          });
+          renderHistory();
+          refreshLastWorkoutButton();
+
+          exercises = [createEmptyExercise()];
+          renderExercises();
+
+          showStatus(`已成功上傳 ${payload.date} 的訓練紀錄（共 ${cleanExercises.length} 個動作）`, "success");
+        } catch (err) {
+          showStatus("送出失敗：" + err.message, "error");
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "送出本次訓練紀錄";
+        }
+      });
+
+      // 初始化
+      loadSettings();
+      workoutDateInput.value = getTodayStr();
+      loadDraftOrDefault();
+      updateDateButtons();
+      refreshLastWorkoutButton();
+      renderExercises();
+    })();
+  </script>
+</body>
+</html>
