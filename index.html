@@ -554,6 +554,98 @@
       color: var(--muted);
       font-size: 0.8rem;
     }
+
+    /* 組間休息計時器 */
+    .timer-card {
+      background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+    }
+
+    .timer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .timer-display {
+      font-size: 2rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .timer-display.running {
+      color: var(--primary);
+    }
+
+    .timer-display.done {
+      color: var(--success);
+    }
+
+    .timer-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .timer-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .timer-btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .timer-presets {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .timer-custom-input {
+      width: 72px !important;
+      padding: 5px 8px !important;
+      font-size: 0.85rem !important;
+      text-align: center;
+    }
+
+    .last-record-badge {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin: -4px 0 12px;
+    }
+
+    .last-record-apply {
+      background: #fff;
+      border: 1px solid #c7d2fe;
+      color: var(--primary);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -599,6 +691,29 @@
           <input type="date" id="workoutDate" required />
           <button type="button" class="quick-date-btn active" id="btnToday">今天</button>
           <button type="button" class="quick-date-btn" id="btnYesterday">昨天</button>
+        </div>
+      </div>
+
+      <!-- 1.5 組間休息計時器 -->
+      <div class="card timer-card">
+        <div class="field-label" style="margin-bottom: 6px;">
+          <span>組間休息計時器</span>
+          <button type="button" class="mini-btn" id="notifyPermBtn" style="flex: 0 0 auto; padding: 3px 8px;">開啟背景通知</button>
+        </div>
+        <div class="timer-top">
+          <div class="timer-display" id="timerDisplay">01:30</div>
+          <div class="timer-controls">
+            <button type="button" class="timer-btn primary" id="timerToggleBtn">開始</button>
+            <button type="button" class="timer-btn" id="timerResetBtn">重設</button>
+          </div>
+        </div>
+        <div class="timer-presets" id="timerPresets">
+          <button type="button" class="mini-btn" data-sec="60">60秒</button>
+          <button type="button" class="mini-btn" data-sec="90">90秒</button>
+          <button type="button" class="mini-btn" data-sec="120">120秒</button>
+          <button type="button" class="mini-btn" data-sec="180">180秒</button>
+          <input type="number" class="timer-custom-input" id="timerCustomInput" min="5" max="900" step="5" value="90" title="自訂秒數" />
+          <span class="hint">秒（震動提醒）</span>
         </div>
       </div>
 
@@ -652,6 +767,8 @@
       const STORAGE_LAST_BY_MACHINE_KEY = "sport_last_by_machine";
       const STORAGE_LAST_WORKOUT_KEY = "sport_last_workout";
       const STORAGE_RECENT_MACHINES_KEY = "sport_recent_machines";
+      const STORAGE_TIMER_DURATION_KEY = "sport_timer_duration";
+      const STORAGE_TIMER_STATE_KEY = "sport_timer_state";
       const MAX_SLOTS = 7;
 
       const MACHINE_GROUPS = [
@@ -740,6 +857,13 @@
       const addExerciseBtn = document.getElementById("addExerciseBtn");
       const submitBtn = document.getElementById("submitBtn");
       const statusBanner = document.getElementById("statusBanner");
+
+      const timerDisplay = document.getElementById("timerDisplay");
+      const timerToggleBtn = document.getElementById("timerToggleBtn");
+      const timerResetBtn = document.getElementById("timerResetBtn");
+      const timerPresets = document.getElementById("timerPresets");
+      const timerCustomInput = document.getElementById("timerCustomInput");
+      const notifyPermBtn = document.getElementById("notifyPermBtn");
 
       const historyCard = document.getElementById("historyCard");
       const historyList = document.getElementById("historyList");
@@ -849,9 +973,18 @@
           const machineLabel = ex.machine ? escapeHtml(ex.machine) : "點擊選擇訓練裝置...";
           const machineBtnClass = ex.machine ? "machine-select-btn" : "machine-select-btn placeholder";
 
-          const lastRecordHtml = ex.fromLast && ex.machine
-            ? `<div class="last-record-hint">已自動帶入上次紀錄，可直接微調數值</div>`
-            : "";
+          const lastByMachine = getJsonStorage(STORAGE_LAST_BY_MACHINE_KEY, {});
+          const prevRecord = ex.machine ? lastByMachine[ex.machine] : null;
+          let lastRecordHtml = "";
+          if (prevRecord) {
+            const datePart = prevRecord.date ? `（${escapeHtml(prevRecord.date)}）` : "";
+            lastRecordHtml = `
+              <div class="last-record-badge">
+                <span>上次紀錄${datePart}：${escapeHtml(prevRecord.weight)} kg × ${escapeHtml(prevRecord.reps)} 次 × ${escapeHtml(prevRecord.sets)} 組</span>
+                <button type="button" class="last-record-apply" data-action="apply-last" data-idx="${idx}">套用</button>
+              </div>
+            `;
+          }
 
           const setsButtons = [1, 2, 3, 4, 5].map((n) => `
             <button type="button" class="set-btn ${Number(ex.sets) === n ? "selected" : ""}" data-action="set-sets" data-idx="${idx}" data-val="${n}">${n}</button>
@@ -937,6 +1070,15 @@
         } else if (action === "set-sets") {
           exercises[idx].sets = Number(target.dataset.val);
           renderExercises();
+        } else if (action === "apply-last") {
+          const lastByMachine = getJsonStorage(STORAGE_LAST_BY_MACHINE_KEY, {});
+          const prev = lastByMachine[exercises[idx].machine];
+          if (prev) {
+            exercises[idx].weight = prev.weight;
+            exercises[idx].reps = prev.reps;
+            exercises[idx].sets = prev.sets || 5;
+            renderExercises();
+          }
         }
       });
 
@@ -1139,6 +1281,187 @@
         localStorage.setItem(STORAGE_TOKEN_KEY, apiTokenInput.value.trim());
         settingsPanel.classList.remove("open");
         showStatus("連線設定已儲存於此裝置", "success");
+        syncLastRecordsFromSheet();
+      });
+
+      // 從 Google Sheets 同步各動作上次紀錄
+      async function syncLastRecordsFromSheet() {
+        const gasUrl = (localStorage.getItem(STORAGE_URL_KEY) || "").trim();
+        const token = (localStorage.getItem(STORAGE_TOKEN_KEY) || "").trim();
+        if (!gasUrl) return;
+
+        try {
+          const sep = gasUrl.includes("?") ? "&" : "?";
+          const res = await fetch(`${gasUrl}${sep}token=${encodeURIComponent(token)}`);
+          const result = await res.json();
+          if (result.status === "ok" && result.records) {
+            const local = getJsonStorage(STORAGE_LAST_BY_MACHINE_KEY, {});
+            const merged = Object.assign({}, result.records, local);
+            // 若試算表有較新紀錄，以試算表為主
+            Object.keys(result.records).forEach((m) => {
+              if (!local[m] || (result.records[m].date && (!local[m].date || result.records[m].date >= local[m].date))) {
+                merged[m] = result.records[m];
+              }
+            });
+            localStorage.setItem(STORAGE_LAST_BY_MACHINE_KEY, JSON.stringify(merged));
+            renderExercises();
+          }
+        } catch {
+          // 離線或未部署新版 doGet 時靜默忽略，不影響填表
+        }
+      }
+
+      // ================= 組間休息倒數計時器（時間戳記基準，切換視窗不中斷） =================
+      let timerInterval = null;
+      let timerDurationSec = Number(localStorage.getItem(STORAGE_TIMER_DURATION_KEY)) || 90;
+      timerCustomInput.value = timerDurationSec;
+
+      function formatTimerText(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const mm = String(Math.floor(s / 60)).padStart(2, "0");
+        const ss = String(s % 60).padStart(2, "0");
+        return `${mm}:${ss}`;
+      }
+
+      function updateNotifyBtnUI() {
+        if (!("Notification" in window)) {
+          notifyPermBtn.style.display = "none";
+          return;
+        }
+        if (Notification.permission === "granted") {
+          notifyPermBtn.textContent = "通知已開啟";
+          notifyPermBtn.disabled = true;
+        } else if (Notification.permission === "denied") {
+          notifyPermBtn.textContent = "通知已封鎖";
+        } else {
+          notifyPermBtn.textContent = "開啟背景通知";
+        }
+      }
+
+      notifyPermBtn.addEventListener("click", async () => {
+        if (!("Notification" in window)) return;
+        const perm = await Notification.requestPermission();
+        updateNotifyBtnUI();
+        if (perm === "granted") {
+          showStatus("已開啟通知提醒", "success");
+        }
+      });
+
+      function triggerRestCompleteAlert() {
+        if (navigator.vibrate) {
+          navigator.vibrate([300, 150, 300, 150, 500]);
+        }
+        if ("Notification" in window && Notification.permission === "granted") {
+          try {
+            new Notification("休息時間到！", {
+              body: "組間休息結束，準備進行下一組訓練",
+              tag: "gym-rest-timer"
+            });
+          } catch {}
+        }
+        showStatus("休息時間到，開始下一組訓練！", "success");
+      }
+
+      function renderTimer() {
+        const state = getJsonStorage(STORAGE_TIMER_STATE_KEY, { running: false, endTime: 0, remainingSec: timerDurationSec });
+        let remSec = state.remainingSec;
+
+        if (state.running) {
+          remSec = (state.endTime - Date.now()) / 1000;
+          if (remSec <= 0) {
+            localStorage.setItem(STORAGE_TIMER_STATE_KEY, JSON.stringify({
+              running: false,
+              endTime: 0,
+              remainingSec: 0
+            }));
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerDisplay.textContent = "00:00";
+            timerDisplay.className = "timer-display done";
+            timerToggleBtn.textContent = "開始";
+            triggerRestCompleteAlert();
+            return;
+          }
+          timerDisplay.className = "timer-display running";
+          timerToggleBtn.textContent = "暫停";
+        } else {
+          timerDisplay.className = remSec === 0 ? "timer-display done" : "timer-display";
+          timerToggleBtn.textContent = "開始";
+        }
+
+        timerDisplay.textContent = formatTimerText(remSec);
+      }
+
+      function startTimerLoop() {
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(renderTimer, 250);
+      }
+
+      timerToggleBtn.addEventListener("click", () => {
+        const state = getJsonStorage(STORAGE_TIMER_STATE_KEY, { running: false, endTime: 0, remainingSec: timerDurationSec });
+        if (state.running) {
+          const rem = Math.max(0, Math.ceil((state.endTime - Date.now()) / 1000));
+          localStorage.setItem(STORAGE_TIMER_STATE_KEY, JSON.stringify({
+            running: false,
+            endTime: 0,
+            remainingSec: rem
+          }));
+          clearInterval(timerInterval);
+          timerInterval = null;
+        } else {
+          const baseSec = state.remainingSec > 0 ? state.remainingSec : timerDurationSec;
+          localStorage.setItem(STORAGE_TIMER_STATE_KEY, JSON.stringify({
+            running: true,
+            endTime: Date.now() + baseSec * 1000,
+            remainingSec: baseSec
+          }));
+          startTimerLoop();
+        }
+        renderTimer();
+      });
+
+      timerResetBtn.addEventListener("click", () => {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        localStorage.setItem(STORAGE_TIMER_STATE_KEY, JSON.stringify({
+          running: false,
+          endTime: 0,
+          remainingSec: timerDurationSec
+        }));
+        renderTimer();
+      });
+
+      timerPresets.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-sec]");
+        if (!btn) return;
+        timerDurationSec = Number(btn.dataset.sec);
+        timerCustomInput.value = timerDurationSec;
+        localStorage.setItem(STORAGE_TIMER_DURATION_KEY, String(timerDurationSec));
+        timerResetBtn.click();
+      });
+
+      timerCustomInput.addEventListener("change", () => {
+        const val = Math.max(5, Math.min(900, Number(timerCustomInput.value) || 90));
+        timerDurationSec = val;
+        timerCustomInput.value = val;
+        localStorage.setItem(STORAGE_TIMER_DURATION_KEY, String(val));
+        const state = getJsonStorage(STORAGE_TIMER_STATE_KEY, { running: false });
+        if (!state.running) {
+          localStorage.setItem(STORAGE_TIMER_STATE_KEY, JSON.stringify({
+            running: false,
+            endTime: 0,
+            remainingSec: val
+          }));
+          renderTimer();
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          renderTimer();
+        }
       });
 
       // 日期切換
@@ -1256,6 +1579,7 @@
 
           cleanExercises.forEach((ex) => {
             lastByMachine[ex.machine] = {
+              date: payload.date,
               weight: ex.weight,
               reps: ex.reps,
               sets: ex.sets
@@ -1294,6 +1618,13 @@
       updateDateButtons();
       refreshLastWorkoutButton();
       renderExercises();
+      updateNotifyBtnUI();
+      const savedTimerState = getJsonStorage(STORAGE_TIMER_STATE_KEY, null);
+      if (savedTimerState && savedTimerState.running) {
+        startTimerLoop();
+      }
+      renderTimer();
+      syncLastRecordsFromSheet();
     })();
   </script>
 </body>
