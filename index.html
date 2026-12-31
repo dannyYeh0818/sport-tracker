@@ -754,6 +754,7 @@
         <button type="button" class="filter-tab" data-cat="肩">肩</button>
         <button type="button" class="filter-tab" data-cat="手臂">手臂</button>
         <button type="button" class="filter-tab" data-cat="核心與其他">核心與其他</button>
+        <button type="button" class="filter-tab" data-cat="有氧運動">有氧運動</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
     </div>
@@ -836,8 +837,67 @@
             "俄羅斯轉體",
             "間歇運動"
           ]
+        },
+        {
+          category: "有氧運動",
+          items: [
+            "跑步機",
+            "跑步",
+            "腳踏車(飛輪)",
+            "腳踏車(室外)"
+          ]
         }
       ];
+
+      const CARDIO_SCHEMAS = {
+        "跑步機": {
+          isCardio: true,
+          slot1: { label: "時間 (分鐘)", placeholder: "30", step: "1", min: 1, presets: [20, 30, 45, 60], required: true, unit: "分" },
+          slot2: { label: "坡度 (%)", placeholder: "0", step: "0.5", min: 0, presets: [0, 3, 5, 8], required: false, unit: "%坡度" },
+          slot3: { label: "均速 (km/h)", placeholder: "8", step: "0.5", min: 0, presets: [6, 8, 9, 10], required: false, unit: "km/h" }
+        },
+        "跑步": {
+          isCardio: true,
+          slot1: { label: "時間 (分鐘)", placeholder: "30", step: "1", min: 1, presets: [20, 30, 45, 60], required: true, unit: "分" },
+          slot2: { label: "距離 (km)", placeholder: "5", step: "0.1", min: 0, presets: [3, 5, 8, 10], required: true, unit: "km" },
+          slot3: null
+        },
+        "腳踏車(飛輪)": {
+          isCardio: true,
+          slot1: { label: "時間 (分鐘)", placeholder: "30", step: "1", min: 1, presets: [20, 30, 45, 60], required: true, unit: "分" },
+          slot2: { label: "距離 (km)", placeholder: "10", step: "0.1", min: 0, presets: [5, 10, 15, 20], required: false, unit: "km" },
+          slot3: { label: "阻力 (Level)", placeholder: "5", step: "1", min: 0, presets: [3, 5, 8, 10], required: false, unit: "段" }
+        },
+        "腳踏車(室外)": {
+          isCardio: true,
+          slot1: { label: "時間 (分鐘)", placeholder: "45", step: "1", min: 1, presets: [20, 30, 45, 60], required: true, unit: "分" },
+          slot2: { label: "距離 (km)", placeholder: "15", step: "0.1", min: 0, presets: [5, 10, 15, 20], required: true, unit: "km" },
+          slot3: null
+        }
+      };
+
+      const STRENGTH_SCHEMA = {
+        isCardio: false,
+        slot1: { label: "重量 (kg)", required: true, min: 0, unit: "kg" },
+        slot2: { label: "次數（每組）", required: true, min: 1, unit: "次" },
+        slot3: { label: "組數（總共做幾組）", required: true, min: 1, unit: "組" }
+      };
+
+      function getExerciseSchema(machine) {
+        return CARDIO_SCHEMAS[machine] || STRENGTH_SCHEMA;
+      }
+
+      function formatExerciseSummary(machine, v1, v2, v3) {
+        const schema = getExerciseSchema(machine);
+        if (!schema.isCardio) {
+          return `${v1} kg × ${v2} 次 × ${v3} 組`;
+        }
+        const parts = [];
+        if (schema.slot1 && v1 !== "" && v1 !== undefined) parts.push(`${v1} ${schema.slot1.unit}`);
+        if (schema.slot2 && v2 !== "" && v2 !== undefined) parts.push(`${v2} ${schema.slot2.unit}`);
+        if (schema.slot3 && v3 !== "" && v3 !== undefined) parts.push(`${v3} ${schema.slot3.unit}`);
+        return parts.join(" / ");
+      }
 
       const SLOT_LABELS = ["第一組", "第二組", "第三組", "第四組", "第五組", "第六組", "第七組"];
 
@@ -973,22 +1033,82 @@
           const machineLabel = ex.machine ? escapeHtml(ex.machine) : "點擊選擇訓練裝置...";
           const machineBtnClass = ex.machine ? "machine-select-btn" : "machine-select-btn placeholder";
 
+          const schema = getExerciseSchema(ex.machine);
           const lastByMachine = getJsonStorage(STORAGE_LAST_BY_MACHINE_KEY, {});
           const prevRecord = ex.machine ? lastByMachine[ex.machine] : null;
           let lastRecordHtml = "";
           if (prevRecord) {
             const datePart = prevRecord.date ? `（${escapeHtml(prevRecord.date)}）` : "";
+            const prevSummary = formatExerciseSummary(ex.machine, prevRecord.weight, prevRecord.reps, prevRecord.sets);
             lastRecordHtml = `
               <div class="last-record-badge">
-                <span>上次紀錄${datePart}：${escapeHtml(prevRecord.weight)} kg × ${escapeHtml(prevRecord.reps)} 次 × ${escapeHtml(prevRecord.sets)} 組</span>
+                <span>上次紀錄${datePart}：${escapeHtml(prevSummary)}</span>
                 <button type="button" class="last-record-apply" data-action="apply-last" data-idx="${idx}">套用</button>
               </div>
             `;
           }
 
-          const setsButtons = [1, 2, 3, 4, 5].map((n) => `
-            <button type="button" class="set-btn ${Number(ex.sets) === n ? "selected" : ""}" data-action="set-sets" data-idx="${idx}" data-val="${n}">${n}</button>
-          `).join("");
+          let fieldsHtml = "";
+          if (schema.isCardio) {
+            const slots = [
+              { key: "weight", cfg: schema.slot1 },
+              { key: "reps", cfg: schema.slot2 },
+              { key: "sets", cfg: schema.slot3 }
+            ].filter((s) => s.cfg !== null);
+
+            const boxesHtml = slots.map((s) => {
+              const reqMark = s.cfg.required ? `<span class="required">*</span>` : `<span class="hint">選填</span>`;
+              const presetsHtml = s.cfg.presets.map((val) =>
+                `<button type="button" class="mini-btn" data-action="set-field" data-field="${s.key}" data-idx="${idx}" data-val="${val}">${val}</button>`
+              ).join("");
+              return `
+                <div class="metric-box">
+                  <label>${escapeHtml(s.cfg.label)} ${reqMark}</label>
+                  <input type="number" class="metric-input" inputmode="decimal" step="${s.cfg.step}" min="${s.cfg.min}" placeholder="${s.cfg.placeholder}" value="${escapeHtml(ex[s.key])}" data-action="input-field" data-field="${s.key}" data-idx="${idx}" />
+                  <div class="quick-adjust-row">${presetsHtml}</div>
+                </div>
+              `;
+            }).join("");
+
+            fieldsHtml = `<div class="metrics-grid" style="${slots.length === 3 ? "grid-template-columns: repeat(3, 1fr);" : ""}">${boxesHtml}</div>`;
+          } else {
+            const setsButtons = [1, 2, 3, 4, 5].map((n) => `
+              <button type="button" class="set-btn ${Number(ex.sets) === n ? "selected" : ""}" data-action="set-sets" data-idx="${idx}" data-val="${n}">${n}</button>
+            `).join("");
+
+            fieldsHtml = `
+              <div class="metrics-grid">
+                <div class="metric-box">
+                  <label>重量 (kg) <span class="required">*</span></label>
+                  <input type="number" class="metric-input" inputmode="decimal" step="any" min="0" placeholder="0" value="${escapeHtml(ex.weight)}" data-action="input-weight" data-idx="${idx}" />
+                  <div class="quick-adjust-row">
+                    <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="-5">-5</button>
+                    <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="-2.5">-2.5</button>
+                    <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="2.5">+2.5</button>
+                    <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="5">+5</button>
+                  </div>
+                </div>
+
+                <div class="metric-box">
+                  <label>次數（每組）<span class="required">*</span></label>
+                  <input type="number" class="metric-input" inputmode="numeric" step="1" min="1" placeholder="12" value="${escapeHtml(ex.reps)}" data-action="input-reps" data-idx="${idx}" />
+                  <div class="quick-adjust-row">
+                    <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="8">8</button>
+                    <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="10">10</button>
+                    <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="12">12</button>
+                    <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="15">15</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field-label" style="margin-bottom: 6px; font-size: 0.82rem;">
+                <span>組數（總共做幾組）<span class="required">*</span></span>
+              </div>
+              <div class="sets-row">
+                ${setsButtons}
+              </div>
+            `;
+          }
 
           card.innerHTML = `
             <div class="exercise-header">
@@ -1001,37 +1121,7 @@
               <span style="color: var(--muted); font-size: 0.82rem;">選擇 &#9662;</span>
             </button>
             ${lastRecordHtml}
-
-            <div class="metrics-grid">
-              <div class="metric-box">
-                <label>重量 (kg) <span class="required">*</span></label>
-                <input type="number" class="metric-input" inputmode="decimal" step="any" min="0" placeholder="0" value="${escapeHtml(ex.weight)}" data-action="input-weight" data-idx="${idx}" />
-                <div class="quick-adjust-row">
-                  <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="-5">-5</button>
-                  <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="-2.5">-2.5</button>
-                  <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="2.5">+2.5</button>
-                  <button type="button" class="mini-btn" data-action="adj-weight" data-idx="${idx}" data-delta="5">+5</button>
-                </div>
-              </div>
-
-              <div class="metric-box">
-                <label>次數（每組）<span class="required">*</span></label>
-                <input type="number" class="metric-input" inputmode="numeric" step="1" min="1" placeholder="12" value="${escapeHtml(ex.reps)}" data-action="input-reps" data-idx="${idx}" />
-                <div class="quick-adjust-row">
-                  <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="8">8</button>
-                  <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="10">10</button>
-                  <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="12">12</button>
-                  <button type="button" class="mini-btn" data-action="set-reps" data-idx="${idx}" data-val="15">15</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="field-label" style="margin-bottom: 6px; font-size: 0.82rem;">
-              <span>組數（總共做幾組）<span class="required">*</span></span>
-            </div>
-            <div class="sets-row">
-              ${setsButtons}
-            </div>
+            ${fieldsHtml}
           `;
 
           exercisesContainer.appendChild(card);
@@ -1070,13 +1160,18 @@
         } else if (action === "set-sets") {
           exercises[idx].sets = Number(target.dataset.val);
           renderExercises();
+        } else if (action === "set-field") {
+          const field = target.dataset.field;
+          exercises[idx][field] = Number(target.dataset.val);
+          renderExercises();
         } else if (action === "apply-last") {
           const lastByMachine = getJsonStorage(STORAGE_LAST_BY_MACHINE_KEY, {});
           const prev = lastByMachine[exercises[idx].machine];
           if (prev) {
+            const schema = getExerciseSchema(exercises[idx].machine);
             exercises[idx].weight = prev.weight;
             exercises[idx].reps = prev.reps;
-            exercises[idx].sets = prev.sets || 5;
+            exercises[idx].sets = schema.isCardio ? (prev.sets ?? "") : (prev.sets || 5);
             renderExercises();
           }
         }
@@ -1093,6 +1188,9 @@
           saveDraft();
         } else if (action === "input-reps") {
           exercises[idx].reps = target.value;
+          saveDraft();
+        } else if (action === "input-field") {
+          exercises[idx][target.dataset.field] = target.value;
           saveDraft();
         }
       });
@@ -1239,14 +1337,18 @@
         const chosen = chip.dataset.machine;
         const lastByMachine = getJsonStorage(STORAGE_LAST_BY_MACHINE_KEY, {});
         const prev = lastByMachine[chosen];
+        const schema = getExerciseSchema(chosen);
 
         exercises[activeSlotIndex].machine = chosen;
         if (prev) {
           exercises[activeSlotIndex].weight = prev.weight;
           exercises[activeSlotIndex].reps = prev.reps;
-          exercises[activeSlotIndex].sets = prev.sets || 5;
+          exercises[activeSlotIndex].sets = schema.isCardio ? (prev.sets ?? "") : (prev.sets || 5);
           exercises[activeSlotIndex].fromLast = true;
         } else {
+          exercises[activeSlotIndex].weight = "";
+          exercises[activeSlotIndex].reps = "";
+          exercises[activeSlotIndex].sets = schema.isCardio ? "" : 5;
           exercises[activeSlotIndex].fromLast = false;
         }
 
@@ -1517,7 +1619,7 @@
           const li = document.createElement("li");
           li.className = "history-item";
           const summary = entry.exercises
-            .map((ex) => `${ex.machine} (${ex.weight}kg × ${ex.reps} × ${ex.sets}組)`)
+            .map((ex) => `${ex.machine} (${formatExerciseSummary(ex.machine, ex.weight, ex.reps, ex.sets)})`)
             .join("、");
           li.innerHTML = `
             <div class="history-date">${escapeHtml(entry.date)}（共 ${entry.exercises.length} 個動作）</div>
@@ -1552,26 +1654,40 @@
             showStatus(`請選擇${SLOT_LABELS[i]}使用裝置`, "error");
             return;
           }
-          if (ex.weight === "" || Number(ex.weight) < 0 || Number.isNaN(Number(ex.weight))) {
-            showStatus(`請填寫${SLOT_LABELS[i]}（${ex.machine}）的重量`, "error");
-            return;
-          }
-          if (!ex.reps || Number(ex.reps) <= 0) {
-            showStatus(`請填寫${SLOT_LABELS[i]}（${ex.machine}）的次數`, "error");
-            return;
-          }
-          if (!ex.sets || Number(ex.sets) < 1 || Number(ex.sets) > 5) {
-            showStatus(`請選擇${SLOT_LABELS[i]}（${ex.machine}）的組數`, "error");
-            return;
+          const schema = getExerciseSchema(ex.machine);
+          const checks = [
+            { key: "weight", cfg: schema.slot1 },
+            { key: "reps", cfg: schema.slot2 },
+            { key: "sets", cfg: schema.slot3 }
+          ];
+          for (const c of checks) {
+            if (!c.cfg) continue;
+            const raw = ex[c.key];
+            if (raw === "" || raw === undefined || raw === null) {
+              if (c.cfg.required) {
+                showStatus(`請填寫${SLOT_LABELS[i]}（${ex.machine}）的${c.cfg.label}`, "error");
+                return;
+              }
+              continue;
+            }
+            const num = Number(raw);
+            if (Number.isNaN(num) || num < c.cfg.min) {
+              showStatus(`${SLOT_LABELS[i]}（${ex.machine}）的${c.cfg.label}需大於或等於 ${c.cfg.min}`, "error");
+              return;
+            }
           }
         }
 
-        const cleanExercises = exercises.map((ex) => ({
-          machine: ex.machine,
-          weight: Number(ex.weight),
-          reps: Number(ex.reps),
-          sets: Number(ex.sets)
-        }));
+        const cleanExercises = exercises.map((ex) => {
+          const schema = getExerciseSchema(ex.machine);
+          const norm = (val, cfg) => (cfg && val !== "" && val !== undefined && val !== null ? Number(val) : "");
+          return {
+            machine: ex.machine,
+            weight: norm(ex.weight, schema.slot1),
+            reps: norm(ex.reps, schema.slot2),
+            sets: norm(ex.sets, schema.slot3)
+          };
+        });
 
         const payload = {
           token: token,
